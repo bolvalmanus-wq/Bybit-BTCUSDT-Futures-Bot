@@ -31,3 +31,9 @@
 - Added separate cumulative virtual profit and loss, daily net result, and clearer W/L/D and win-rate display.
 - Added five-minute maximum position review from entry time; earlier stop-loss/take-profit exits remain active and are logged with entry time, entry/exit prices, market move and final P/L.
 - Reworked panel sizing to support a smaller 260px minimum width and 210px minimum height, with responsive typography, cards and grid reflow while resizing.
+
+
+## 1.3.1
+- Corrected the perpetual contract lifecycle: M5 is the analysis timeframe, not a five-minute forced exit. Positions now remain open until TP, SL, trailing stop, liquidation simulation, or manual close.
+- Position size now respects both the planned $10 stop-risk and available 1x virtual margin; actual stop-risk is reduced when margin is the limiting factor.
+- Updated the Bengali dashboard and history wording to show entry-to-close results rather than implying a five-minute expiry.
