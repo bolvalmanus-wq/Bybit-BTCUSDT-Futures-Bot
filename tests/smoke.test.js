@@ -5,7 +5,7 @@ new vm.Script(code,{filename:'Bybit-BTCUSDT-Futures-Bot.user.js'});
 const required = [
   'function structure(c)', 'function zones(c)', 'function regime(c,v)',
   'function applyFunding(rate,ts)', 'function liquidation(p)',
-  'function runBacktest()', 'function manage()', 'orderbook.50.BTCUSDT',
+  'function runBacktest()', 'function manage()', "liq=liquidation(p)", 'Estimated liquidation (Mark Price)', 'orderbook.50.BTCUSDT',
   'publicTrade.BTCUSDT', 'kline.5.BTCUSDT', 'bva-grip',
   'function saveGeom()', 'riskQty=C.risk/dist', 'marginQty=(S.balance*.9)/entry', 'M5 বিশ্লেষণ', 'Trailing Stop', 'function render()', 'মোট লাভ', 'ট্রেড হিসাব · এন্ট্রি থেকে ক্লোজ পর্যন্ত', 'সব হিসাব ভার্চুয়াল'
 ];
