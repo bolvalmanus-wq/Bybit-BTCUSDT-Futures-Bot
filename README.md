@@ -1,6 +1,6 @@
 # Bybit BTCUSDT Futures Virtual Analyst
 
-**Version 1.3.0 · Virtual-only · No real orders**
+**Version 1.3.1 · Virtual-only · No real orders**
 
 This mobile userscript reads public Bybit BTCUSDT USDT perpetual market data and runs a local virtual simulator. It does not request API keys, authenticate to a trading account, or submit orders.
 
@@ -19,11 +19,12 @@ This mobile userscript reads public Bybit BTCUSDT USDT perpetual market data and
 - Estimated liquidation reference, virtual balance/equity, daily P/L, W/L/D, win rate excluding draws, recent history.
 - A historical M5 backtest button using the loaded confirmed candles, EMA/RSI/ATR entry rules, 1.5R partial and 3R target/stop assumptions.
 - Redesigned responsive mobile trading dashboard with Bengali labels, separate total profit/loss, net daily result, W/L/D and recent trade ledger.
-- Each virtual position is tracked for up to five minutes from entry; stop/target can close it earlier. The ledger records entry time, entry/exit prices, market direction change and final virtual P/L.
+- M5 is the analysis/entry timeframe, not a five-minute expiry. Perpetual virtual positions remain open until Stop Loss, Take Profit, trailing stop, liquidation simulation, or manual close. The ledger records entry time, entry/exit prices, market direction change and final virtual P/L.
+- Position quantity is capped by both the planned $10 stop-risk and available 1x virtual margin. If margin capacity is the tighter limit, actual planned stop-risk is lower than $10 and is shown on the open position.
 - Touch-friendly bottom-right resize handle and header drag; panel text, cards and grid reflow with panel width, and geometry is saved locally.
 
 ## Simulation assumptions and limitations
-- The five-minute review is measured from the actual virtual entry timestamp. Stop loss or take profit may close a position before five minutes; the history records the actual close reason and price.
+- M5 candles are used for analysis; there is no automatic five-minute time exit. TP/SL and trailing stop logic close positions based on price conditions. Liquidation remains a simplified estimate and is not an exact reproduction of Bybit's dynamic risk-tier engine.
 - Starting virtual balance: $1,000; planned risk: $10; target distance: 3R; leverage assumption: 1x; one position at a time; daily realized loss cap: $30.
 - Fee estimate: 0.055% per side; slippage estimate: 1.5 basis points. These are configurable constants, not a guarantee of actual Bybit execution costs.
 - Position sizing is capped by available virtual balance at 1x; actual planned risk may be lower than $10.
