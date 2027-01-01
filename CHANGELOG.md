@@ -37,3 +37,5 @@
 - Corrected the perpetual contract lifecycle: M5 is the analysis timeframe, not a five-minute forced exit. Positions now remain open until TP, SL, trailing stop, liquidation simulation, or manual close.
 - Position size now respects both the planned $10 stop-risk and available 1x virtual margin; actual stop-risk is reduced when margin is the limiting factor.
 - Updated the Bengali dashboard and history wording to show entry-to-close results rather than implying a five-minute expiry.
+
+- Updated the virtual liquidation estimate to Bybit BTCUSDT tier-one MMR (0.33%) and isolated-margin calculation; still an estimate, not exchange account-level liquidation.
