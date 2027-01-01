@@ -21,3 +21,6 @@
 - Added a historical M5 EMA/RSI/ATR backtest panel with conservative same-candle stop priority.
 - Added CI smoke checks for core modules and absence of private/real-order endpoints.
 - Documented simulation assumptions and remaining limitations.
+
+- v1.2.1: corrected three-candle FVG boundaries (first and third candle extremes).
+- v1.2.2: total virtual trade result now includes partial-close P/L and funding debit/credit when calculating W/L/D and history; avoids treating the remainder-only close as the entire trade outcome.
