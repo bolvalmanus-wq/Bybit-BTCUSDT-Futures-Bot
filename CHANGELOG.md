@@ -12,3 +12,12 @@
 - Added a visible touch-friendly resize handle at the panel's bottom-right.
 - Reworked drag behavior for touch/pointer input and constrained the panel to the viewport.
 - Persisted panel position and size across reloads.
+
+
+## 1.2.0
+- Added swing-based market structure (HH/HL, LH/LL), heuristic FVG/Order Block zones, regime classification, and maintained top-10 order-book imbalance.
+- Added virtual 50% partial close at 1.5R, simplified liquidation estimate, and funding settlement detection at ticker funding-time rollover.
+- Corrected fee accounting so entry fee is charged once and each exit incurs its own estimated close fee/slippage.
+- Added a historical M5 EMA/RSI/ATR backtest panel with conservative same-candle stop priority.
+- Added CI smoke checks for core modules and absence of private/real-order endpoints.
+- Documented simulation assumptions and remaining limitations.
