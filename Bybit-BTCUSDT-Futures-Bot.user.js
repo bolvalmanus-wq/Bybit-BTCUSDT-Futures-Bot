@@ -111,4 +111,4 @@ grip.onpointermove=e=>{if(!resize)return;let w=Math.max(260,Math.min(innerWidth*
 grip.onpointerup=grip.onpointercancel=()=>{if(resize){resize=null;saveGeom();}};
 window.addEventListener('resize',()=>{clampPanel();saveGeom();});render();}
 load();function start(){if(!document.body){setTimeout(start,400);return;}ui();boot();setInterval(()=>{if(S.last&&Date.now()-S.last>C.stale){S.status='Feed stale — entries blocked';S.connected=false;}render();},1000);}start();
-})()
+})();
