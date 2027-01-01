@@ -5,7 +5,7 @@ on:
   pull_request:
     branches: [main]
 jobs:
-  syntax:
+  validate:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -14,3 +14,5 @@ jobs:
           node-version: 20
       - name: Check userscript syntax
         run: node --check Bybit-BTCUSDT-Futures-Bot.user.js
+      - name: Run smoke tests
+        run: node tests/smoke.test.js
