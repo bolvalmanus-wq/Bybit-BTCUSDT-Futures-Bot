@@ -1,6 +1,6 @@
 # Bybit BTCUSDT Futures Bot
 
-**Version 1.0.0 · Virtual-only · BTCUSDT USDT Perpetual (linear)**
+**Version 1.0.1 · Virtual-only · BTCUSDT USDT Perpetual (linear)**
 
 Mobile-friendly Mises Browser userscript. It reads Bybit public V5 market data and simulates long/short positions locally. It does **not** send orders, read account balances, or require API keys.
 
@@ -8,7 +8,7 @@ Mobile-friendly Mises Browser userscript. It reads Bybit public V5 market data a
 1. Open the raw userscript URL in Mises Browser/userscript manager:
    https://raw.githubusercontent.com/bolvalmanus-wq/Bybit-BTCUSDT-Futures-Bot/main/Bybit-BTCUSDT-Futures-Bot.user.js
 2. Enable it for bybit.com and reload Bybit.
-3. The compact panel appears over the page. Drag its header; resize from the panel corner.
+3. The compact panel appears over the page. Drag the top header to move it. Use the visible ⤢ handle at the bottom-right to resize; the panel remembers its position and size.
 4. Keep the page open for live updates. Android may suspend background tabs; screen-off operation is not guaranteed.
 
 ## Initial virtual settings
