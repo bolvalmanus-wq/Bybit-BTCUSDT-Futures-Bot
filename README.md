@@ -1,40 +1,35 @@
-# Bybit BTCUSDT Futures Bot
+# Bybit BTCUSDT Futures Virtual Analyst
 
-**Version 1.0.1 · Virtual-only · BTCUSDT USDT Perpetual (linear)**
+**Version 1.2.0 · Virtual-only · No real orders**
 
-Mobile-friendly Mises Browser userscript. It reads Bybit public V5 market data and simulates long/short positions locally. It does **not** send orders, read account balances, or require API keys.
+This mobile userscript reads public Bybit BTCUSDT USDT perpetual market data and runs a local virtual simulator. It does not request API keys, authenticate to a trading account, or submit orders.
 
 ## Install
-1. Open the raw userscript URL in Mises Browser/userscript manager:
-   https://raw.githubusercontent.com/bolvalmanus-wq/Bybit-BTCUSDT-Futures-Bot/main/Bybit-BTCUSDT-Futures-Bot.user.js
-2. Enable it for bybit.com and reload Bybit.
-3. The compact panel appears over the page. Drag the top header to move it. Use the visible ⤢ handle at the bottom-right to resize; the panel remembers its position and size.
-4. Keep the page open for live updates. Android may suspend background tabs; screen-off operation is not guaranteed.
+1. Open Bybit in Mises Browser with a userscript manager enabled.
+2. Install or update the script from the [Raw userscript](https://raw.githubusercontent.com/bolvalmanus-wq/Bybit-BTCUSDT-Futures-Bot/main/Bybit-BTCUSDT-Futures-Bot.user.js).
+3. Open the BTCUSDT perpetual market page and confirm the panel reports a live feed.
+4. Drag the panel header to move it; drag the bottom-right ⤢ handle to resize. Position and size are saved locally.
 
-## Initial virtual settings
-| Setting | Default |
-|---|---:|
-| Virtual starting balance | $1,000 |
-| Planned risk | $10 per trade |
-| Target reward | $30 (1:3 before costs) |
-| Leverage assumption | 1x |
-| Daily realized-loss entry limit | $30 |
-| Concurrent positions | 1 |
-| Timeframes | M5 main, M15/H1 context |
+## Included
+- Public REST candle bootstrap and public linear WebSocket feeds for M5, M15, H1, trades, order book and ticker.
+- EMA 9/21/50, RSI, ATR, candle body/range, recent-range comparison, taker buy/sell flow and top-10 order-book notional imbalance.
+- M5/M15/H1 trend context, swing-based HH/HL and LH/LL structure, simple FVG/Order Block zones, liquidity sweep/reclaim and a trend/range regime estimate.
+- Virtual Long/Short positions, ATR-based stop, 3R target, trailing stop, 50% partial close at 1.5R, estimated fees and slippage.
+- Funding-rate debit when a live position crosses the next funding timestamp and ticker updates deliver the funding fields.
+- Estimated liquidation reference, virtual balance/equity, daily P/L, W/L/D, win rate excluding draws, recent history.
+- A historical M5 backtest button using the loaded confirmed candles, EMA/RSI/ATR entry rules, 1.5R partial and 3R target/stop assumptions.
+- Mobile drag/resize controls with saved geometry.
 
-$10 is planned stop-distance risk, not a guaranteed maximum loss. Fees, gaps and slippage can change realized results. Win rate excludes draws; W/L/D is shown separately.
-
-## Analysis
-EMA 9/21/50 trend alignment, RSI, ATR, candle body/range vs recent average, recent high/low sweep-and-reclaim, basic three-candle FVG, public aggressor buy/sell volume and best bid/ask spread. Entry is evaluated on a newly confirmed M5 candle and requires fresh live feed. WAIT is valid when conditions do not align.
-
-## Simulator limitations in v1.0
-Includes estimated opening/closing fees and slippage, stop loss, 3R target and a basic trailing stop. Does not yet include funding accrual, partial closes or liquidation-price modeling. No historical backtest or profitability claim is made; strategy validation is still required.
+## Simulation assumptions and limitations
+- Starting virtual balance: $1,000; planned risk: $10; target distance: 3R; leverage assumption: 1x; one position at a time; daily realized loss cap: $30.
+- Fee estimate: 0.055% per side; slippage estimate: 1.5 basis points. These are configurable constants, not a guarantee of actual Bybit execution costs.
+- Position sizing is capped by available virtual balance at 1x; actual planned risk may be lower than $10.
+- Liquidation price is an indicative simplified estimate using a fixed 0.5% maintenance-margin assumption, not Bybit's tier-specific liquidation calculation.
+- Funding is only simulated at the detected funding timestamp while the script is running and receiving ticker updates. Missed/background funding events are not reconstructed.
+- The backtest is a simplified EMA/RSI/ATR model, not a tick-accurate replay of the full live scoring engine. It uses only the currently loaded confirmed M5 candles and cannot establish future profitability.
+- Order Block/FVG identification and market regime are heuristic approximations, not exchange-certified signals.
+- Browser suspension, Android battery management, or screen-off behavior can interrupt data and simulation. Keep the page active during a test.
+- No profitability or win-rate guarantee. Test in virtual mode only.
 
 ## Safety
-Virtual practice only, not financial advice or an execution bot. No private API or real order endpoint is used. Do not add API keys. Browser suspension, outages and exchange feed changes can interrupt updates.
-
-## Official API references
-- [WebSocket connection](https://bybit-exchange.github.io/docs/v5/ws/connect)
-- [Public trades](https://bybit-exchange.github.io/docs/v5/websocket/public/trade)
-- [Public orderbook](https://bybit-exchange.github.io/docs/v5/websocket/public/orderbook)
-- [Market klines](https://bybit-exchange.github.io/docs/v5/market/kline)
+No API keys or private endpoints are used. The script contains no real-order functionality. Resetting the virtual account affects only local browser data.
