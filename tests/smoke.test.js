@@ -7,7 +7,7 @@ const required = [
   'function applyFunding(rate,ts)', 'function liquidation(p)',
   'function runBacktest()', 'function manage()', 'orderbook.50.BTCUSDT',
   'publicTrade.BTCUSDT', 'kline.5.BTCUSDT', 'bva-grip',
-  'function saveGeom()', 'No real orders or API keys.'
+  'function saveGeom()', 'expiresAt:Date.now()+300000', 'function render()', 'মোট লাভ', 'ট্রেডের হিসাব · ৫ মিনিট ফলাফল', 'সব হিসাব ভার্চুয়াল'
 ];
 for (const item of required) {
   if (!code.includes(item)) throw new Error('Missing required module: '+item);
