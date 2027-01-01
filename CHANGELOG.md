@@ -24,3 +24,10 @@
 
 - v1.2.1: corrected three-candle FVG boundaries (first and third candle extremes).
 - v1.2.2: total virtual trade result now includes partial-close P/L and funding debit/credit when calculating W/L/D and history; avoids treating the remainder-only close as the entire trade outcome.
+
+
+## 1.3.0
+- Rebuilt the mobile dashboard with a modern dark trading-terminal layout and Bengali labels for key account and trade metrics.
+- Added separate cumulative virtual profit and loss, daily net result, and clearer W/L/D and win-rate display.
+- Added five-minute maximum position review from entry time; earlier stop-loss/take-profit exits remain active and are logged with entry time, entry/exit prices, market move and final P/L.
+- Reworked panel sizing to support a smaller 260px minimum width and 210px minimum height, with responsive typography, cards and grid reflow while resizing.
