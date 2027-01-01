@@ -1,6 +1,6 @@
 # Bybit BTCUSDT Futures Virtual Analyst
 
-**Version 1.2.0 · Virtual-only · No real orders**
+**Version 1.2.2 · Virtual-only · No real orders**
 
 This mobile userscript reads public Bybit BTCUSDT USDT perpetual market data and runs a local virtual simulator. It does not request API keys, authenticate to a trading account, or submit orders.
 
