@@ -24,7 +24,7 @@ This mobile userscript reads public Bybit BTCUSDT USDT perpetual market data and
 - Touch-friendly bottom-right resize handle and header drag; panel text, cards and grid reflow with panel width, and geometry is saved locally.
 
 ## Simulation assumptions and limitations
-- M5 candles are used for analysis; there is no automatic five-minute time exit. TP/SL and trailing stop logic close positions based on price conditions. Liquidation remains a simplified estimate and is not an exact reproduction of Bybit's dynamic risk-tier engine.
+- M5 candles are used for analysis; there is no automatic five-minute time exit. TP/SL and trailing stop logic close positions based on price conditions. Liquidation is a virtual estimate using Bybit BTCUSDT tier-one MMR (0.33%) and the isolated-margin formula. It is not an exact reproduction of account-level liquidation, fees, risk-tier changes, insurance-fund or ADL processes.
 - Starting virtual balance: $1,000; planned risk: $10; target distance: 3R; leverage assumption: 1x; one position at a time; daily realized loss cap: $30.
 - Fee estimate: 0.055% per side; slippage estimate: 1.5 basis points. These are configurable constants, not a guarantee of actual Bybit execution costs.
 - Position sizing is capped by available virtual balance at 1x; actual planned risk may be lower than $10.
