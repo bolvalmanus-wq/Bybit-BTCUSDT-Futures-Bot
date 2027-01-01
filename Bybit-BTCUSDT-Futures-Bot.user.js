@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name Bybit BTCUSDT Futures Virtual Analyst
 // @namespace https://github.com/bolvalmanus-wq/Bybit-BTCUSDT-Futures-Bot
-// @version 1.0.0
+// @version 1.0.1
 // @description Public Bybit market analysis and virtual-only futures simulator. No orders.
 // @match https://www.bybit.com/*
 // @match https://bybit.com/*
