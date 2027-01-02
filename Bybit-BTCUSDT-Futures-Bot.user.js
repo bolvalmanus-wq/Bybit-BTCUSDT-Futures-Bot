@@ -18,7 +18,7 @@ function load(){try{const x=JSON.parse(localStorage.getItem(K)||'{}');if(x.v===1
 function save(){try{localStorage.setItem(K,JSON.stringify({v:1,balance:S.balance,realized:S.realized,day:S.day,daily:S.daily,w:S.w,l:S.l,d:S.d,history:S.history.slice(-500),decisions:(S.decisions||[]).slice(-100),auto:S.auto}));}catch(e){}}
 function telemetry(type,extra={}){
   const f=extra.features||S.lastFeatures||null,p=extra.position||S.pos;
-  const row={event_type:type,event_time:new Date().toISOString(),market:C.symbol,instrument_type:'linear_perpetual',timeframe:'M5',position_id:p?.id||extra.position_id||null,direction:extra.direction||p?.side||null,price:Number.isFinite(extra.price)?extra.price:(S.mark||S.price||null),payload:{
+  const row={event_type:type,event_time:new Date().toISOString(),market:C.symbol,instrument_type:'linear_perpetual',timeframe:'M5',position_id:extra.position_id||p?.id||null,direction:extra.direction||p?.side||null,price:Number.isFinite(extra.price)?extra.price:(S.mark||S.price||null),payload:{
     status:S.status,connected:S.connected,signal:S.signal,score:S.score,
     long_score:f?.L??null,short_score:f?.H??null,setup:f?.setupReason??null,
     trend_m5:f?.t5??trend(5),trend_m15:f?.t15??trend(15),trend_h1:f?.t60??trend(60),
