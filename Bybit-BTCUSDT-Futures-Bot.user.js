@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name Bybit BTCUSDT Futures Virtual Analyst
 // @namespace https://github.com/bolvalmanus-wq/Bybit-BTCUSDT-Futures-Bot
-// @version 1.7.0
+// @version 1.8.0
 // @description Public Bybit market analysis and virtual-only futures simulator. No orders.
 // @match https://www.bybit.com/*
 // @match https://bybit.com/*
@@ -13,8 +13,8 @@
 if (window.__BVA__) return; window.__BVA__=true;
 const C={symbol:'BTCUSDT',telemetryUrl:'https://ueqoiudlhyzktdfhdlai.supabase.co/functions/v1/bybit-telemetry-ingest',telemetryToken:'D0Pnn8GqOvQEEkvGm2Du3dhQck11XWj6YUMYKX7W65Ey0sHA',ws:'wss://stream.bybit.com/v5/public/linear',risk:10,reward:30,balance0:1000,fee:.00055,slip:1.5,stale:12000,dailyMax:30};
 const K='bva_virtual_v1', $=s=>document.querySelector(s), n=(v,d=2)=>Number.isFinite(v)?v.toLocaleString('en-US',{minimumFractionDigits:d,maximumFractionDigits:d}):'—';
-const S={cs:{5:[],15:[],60:[]},price:0,mark:0,bid:0,ask:0,buy:0,sell:0,flow:[],last:0,ws:null,connected:false,status:'Loading',reason:'Loading public data',signal:'WAIT',score:0,pos:null,balance:1000,realized:0,day:new Date().toISOString().slice(0,10),daily:0,w:0,l:0,d:0,history:[],decisions:[],pending:null,telemetryQueue:[],lastTelemetryPositionAt:0,bookB:new Map(),bookA:new Map(),imbalance:0,auto:true,paused:false,lastEntry:0,lastCandle:0,lastExitCandle:0,reversalReady:false,panel:null};
-function load(){try{const x=JSON.parse(localStorage.getItem(K)||'{}');if(x.v===1){Object.assign(S,{balance:x.balance??1000,realized:x.realized||0,day:x.day||S.day,daily:x.day===S.day?(x.daily||0):0,w:x.w||0,l:x.l||0,d:x.d||0,history:x.history||[],decisions:x.decisions||[],auto:x.auto!==false});}}catch(e){}try{S.telemetryQueue=JSON.parse(localStorage.getItem('bva_telemetry_queue_v1')||'[]');if(!Array.isArray(S.telemetryQueue))S.telemetryQueue=[];}catch(_){S.telemetryQueue=[];}}
+const S={cs:{5:[],15:[],60:[]},price:0,mark:0,bid:0,ask:0,buy:0,sell:0,flow:[],last:0,ws:null,connected:false,status:'Loading',reason:'Loading public data',signal:'WAIT',score:0,pos:null,balance:1000,realized:0,day:new Date().toISOString().slice(0,10),daily:0,w:0,l:0,d:0,history:[],decisions:[],pending:null,telemetryQueue:[],opportunityCandidates:[],lastTelemetryPositionAt:0,lastOpportunitySaveAt:0,bookB:new Map(),bookA:new Map(),imbalance:0,auto:true,paused:false,lastEntry:0,lastCandle:0,lastExitCandle:0,reversalReady:false,panel:null};
+function load(){try{const x=JSON.parse(localStorage.getItem(K)||'{}');if(x.v===1){Object.assign(S,{balance:x.balance??1000,realized:x.realized||0,day:x.day||S.day,daily:x.day===S.day?(x.daily||0):0,w:x.w||0,l:x.l||0,d:x.d||0,history:x.history||[],decisions:x.decisions||[],auto:x.auto!==false});}}catch(e){}try{S.telemetryQueue=JSON.parse(localStorage.getItem('bva_telemetry_queue_v1')||'[]');if(!Array.isArray(S.telemetryQueue))S.telemetryQueue=[];}catch(_){S.telemetryQueue=[];}try{S.opportunityCandidates=JSON.parse(localStorage.getItem('bva_opportunity_candidates_v1')||'[]');if(!Array.isArray(S.opportunityCandidates))S.opportunityCandidates=[];}catch(_){S.opportunityCandidates=[];}}
 function save(){try{localStorage.setItem(K,JSON.stringify({v:1,balance:S.balance,realized:S.realized,day:S.day,daily:S.daily,w:S.w,l:S.l,d:S.d,history:S.history.slice(-500),decisions:(S.decisions||[]).slice(-100),auto:S.auto}));}catch(e){}}
 function telemetry(type,extra={}){
   const f=extra.features||S.lastFeatures||null,p=extra.position||S.pos;
@@ -33,6 +33,44 @@ function telemetry(type,extra={}){
   S.telemetryQueue=S.telemetryQueue||[];S.telemetryQueue.push(row);if(S.telemetryQueue.length>500)S.telemetryQueue.splice(0,S.telemetryQueue.length-500);
   try{localStorage.setItem('bva_telemetry_queue_v1',JSON.stringify(S.telemetryQueue.slice(-200)));}catch(_){}
   render();
+}
+function addOpportunityCandidate(f){
+  const c=f?.x;if(!c)return;
+  const entry=S.mark||S.price||c.close;if(!Number.isFinite(entry)||entry<=0)return;
+  const side=f.L>=f.H?'LONG':'SHORT',qualified=f.dir===side;
+  const id='opp-'+c.start;
+  if((S.opportunityCandidates||[]).some(x=>x.id===id))return;
+  const blocker=qualified?entryBlockReason(f):f.setupReason;
+  S.opportunityCandidates=S.opportunityCandidates||[];
+  S.opportunityCandidates.push({id,at:Date.now(),entry,high:entry,low:entry,side,qualified,signal:f.dir,blocker,
+    features:{L:f.L,H:f.H,setupReason:f.setupReason,t5:f.t5,t15:f.t15,t60:f.t60,reg:f.reg,ms:f.ms,v:f.v,rr:f.rr,x:f.x,spread:f.spread,flow:f.flow}});
+  S.opportunityCandidates=S.opportunityCandidates.slice(-150);
+  try{localStorage.setItem('bva_opportunity_candidates_v1',JSON.stringify(S.opportunityCandidates));}catch(_){}
+}
+function trackOpportunities(price){
+  if(!Number.isFinite(price)||price<=0)return;
+  const now=Date.now(),keep=[];
+  for(const c of (S.opportunityCandidates||[])){
+    c.high=Math.max(c.high,price);c.low=Math.min(c.low,price);
+    for(const minutes of [5,15,30,60]){
+      const key='h'+minutes;
+      if(!c[key]&&now-c.at>=minutes*60000){
+        const favourable=c.side==='LONG'?c.high-c.entry:c.entry-c.low;
+        const adverse=c.side==='LONG'?c.entry-c.low:c.high-c.entry;
+        telemetry('opportunity_outcome',{direction:c.side,position_id:c.id,price,
+          features:c.features,reason:(c.qualified?'Qualified signal':'WAIT / unqualified')+' · '+c.blocker,
+          pnl:null,sl:null,tp:null});
+        const last=S.telemetryQueue?.at(-1);
+        if(last){last.payload.opportunity={candidate_id:c.id,qualified:c.qualified,original_signal:c.signal,blocker:c.blocker,horizon_minutes:minutes,
+          entry:c.entry,observed_high:c.high,observed_low:c.low,mfe_usd:favourable,mae_usd:adverse,
+          mfe_pct:favourable/c.entry*100,mae_pct:adverse/c.entry*100};}
+        c[key]=true;
+      }
+    }
+    if(now-c.at<60*60000)keep.push(c);
+  }
+  S.opportunityCandidates=keep;
+  if(now-S.lastOpportunitySaveAt>30000){S.lastOpportunitySaveAt=now;try{localStorage.setItem('bva_opportunity_candidates_v1',JSON.stringify(keep));}catch(_){}}
 }
 async function flushTelemetry(){
   if(!S.telemetryQueue?.length||S.telemetryBusy)return;
@@ -97,14 +135,14 @@ if(stop){exit=sl;why='Stop';exitAt=j;break;}if(!partial){let hit=side==='LONG'?z
 if(target){exit=tp;why='Target';exitAt=j;break;}if(j===c.length-1){exit=z.close;exitAt=j;}}
 let remain=partial?half:qty,raw=(exit-entry)*remain*(side==='LONG'?1:-1),pnl=partPnl+raw-qty*entry*C.fee-exit*remain*C.fee-exit*remain*C.slip/10000;balance+=pnl;trades.push({side,pnl,why});skipTo=exitAt;}
 let wins=trades.filter(t=>t.pnl>0).length,loss=trades.filter(t=>t.pnl<0).length,net=trades.reduce((a,t)=>a+t.pnl,0),wr=wins+loss?100*wins/(wins+loss):0;S.backtest={count:trades.length,wins,loss,net,wr,balance};return S.backtest;}
-function evaluate(){day();let f=features();if(!f){S.signal='WAIT';S.reason='Collecting 60 M5 candles…';render();return;}S.lastFeatures=f;S.score=f.score;S.signal=f.dir;S.reason='M5 '+f.t5+' / M15 '+f.t15+' / H1 '+f.t60+' · '+f.ms.bias+' · '+f.reg+' · Long '+n(f.L,1)+' vs Short '+n(f.H,1)+' · Setup: '+f.setupReason+(f.why.length?' · '+f.why.join(', '):'');let c=S.cs[5].at(-1);if(c?.confirmed&&c.start!==S.lastCandle){S.lastCandle=c.start;telemetry('market_snapshot',{features:f,reason:'Confirmed M5 candle'});if(f.dir==='WAIT'){let r=f.L>=6&&f.L-f.H>=2?'LONG setup নেই: '+f.longType:f.H>=6&&f.H-f.L>=2?'SHORT setup নেই: '+f.shortType:'স্কোর/দিকের confirmation যথেষ্ট নয়';recordDecision('WAIT','—',f,r);}else{S.pending={side:f.dir,f,at:Date.now(),candleStart:c.start};attemptPending();}}else if(S.pending)attemptPending();render();}
+function evaluate(){day();let f=features();if(!f){S.signal='WAIT';S.reason='Collecting 60 M5 candles…';render();return;}S.lastFeatures=f;S.score=f.score;S.signal=f.dir;S.reason='M5 '+f.t5+' / M15 '+f.t15+' / H1 '+f.t60+' · '+f.ms.bias+' · '+f.reg+' · Long '+n(f.L,1)+' vs Short '+n(f.H,1)+' · Setup: '+f.setupReason+(f.why.length?' · '+f.why.join(', '):'');let c=S.cs[5].at(-1);if(c?.confirmed&&c.start!==S.lastCandle){S.lastCandle=c.start;telemetry('market_snapshot',{features:f,reason:'Confirmed M5 candle'});addOpportunityCandidate(f);if(f.dir==='WAIT'){let r=f.L>=6&&f.L-f.H>=2?'LONG setup নেই: '+f.longType:f.H>=6&&f.H-f.L>=2?'SHORT setup নেই: '+f.shortType:'স্কোর/দিকের confirmation যথেষ্ট নয়';recordDecision('WAIT','—',f,r);}else{S.pending={side:f.dir,f,at:Date.now(),candleStart:c.start};attemptPending();}}else if(S.pending)attemptPending();render();}
 async function klines(tf){let u='https://api.bybit.com/v5/market/kline?category=linear&symbol=BTCUSDT&interval='+tf+'&limit=300',r=await fetch(u,{cache:'no-store'});if(!r.ok)throw Error('Bybit HTTP '+r.status);let j=await r.json();if(j.retCode!==0)throw Error(j.retMsg);return j.result.list.reverse().map(z=>({start:+z[0],open:+z[1],high:+z[2],low:+z[3],close:+z[4],volume:+z[5],confirmed:+z[0]+({5:300000,15:900000,60:3600000}[tf])<=Date.now()}));}
 async function boot(){try{for(let tf of [5,15,60])S.cs[tf]=await klines(tf);S.last=Date.now();connect();evaluate();}catch(e){S.status='REST error';S.reason=e.message;render();setTimeout(boot,10000);}}
 function connect(){try{S.ws?.close();let w=new WebSocket(C.ws);S.ws=w;w.onopen=()=>{S.connected=true;S.status='Live feed connected';attemptPending();w.send(JSON.stringify({op:'subscribe',args:['kline.5.BTCUSDT','kline.15.BTCUSDT','kline.60.BTCUSDT','publicTrade.BTCUSDT','orderbook.50.BTCUSDT','tickers.BTCUSDT']}));render();};w.onmessage=e=>{let m;try{m=JSON.parse(e.data);}catch(_){return;}if(!m.topic)return;S.last=Date.now();
 if(m.topic.startsWith('kline.')){let tf=+m.topic.split('.')[1];for(let z of m.data||[]){let c={start:+z.start,open:+z.open,high:+z.high,low:+z.low,close:+z.close,volume:+z.volume,confirmed:!!z.confirm},a=S.cs[tf],i=a.findIndex(q=>q.start===c.start);if(i>=0)a[i]=c;else{a.push(c);a.sort((x,y)=>x.start-y.start);if(a.length>300)a.shift();}}if(tf===5)evaluate();}
 else if(m.topic==='publicTrade.BTCUSDT'){for(let t of m.data||[])S.flow.push({at:+t.T,side:t.S,qty:+t.v});S.flow=S.flow.filter(t=>t.at>Date.now()-60000);S.buy=S.flow.filter(t=>t.side==='Buy').reduce((a,b)=>a+b.qty,0);S.sell=S.flow.filter(t=>t.side==='Sell').reduce((a,b)=>a+b.qty,0);}
 else if(m.topic.startsWith('orderbook.')){let d=m.data;if(m.type==='snapshot'){S.bookB.clear();S.bookA.clear();}for(let [p,q] of d.b||[]){p=+p;q=+q;if(q)S.bookB.set(p,q);else S.bookB.delete(p);}for(let [p,q] of d.a||[]){p=+p;q=+q;if(q)S.bookA.set(p,q);else S.bookA.delete(p);}let bids=[...S.bookB.entries()].sort((a,b)=>b[0]-a[0]).slice(0,10),asks=[...S.bookA.entries()].sort((a,b)=>a[0]-b[0]).slice(0,10);if(bids.length)S.bid=bids[0][0];if(asks.length)S.ask=asks[0][0];let bv=bids.reduce((z,x)=>z+x[0]*x[1],0),av=asks.reduce((z,x)=>z+x[0]*x[1],0);S.imbalance=bv+av?(bv-av)/(bv+av):0;}
-else if(m.topic==='tickers.BTCUSDT'){let d=m.data||{};S.price=+(d.lastPrice||S.price);S.mark=+(d.markPrice||S.price);S.bid=+(d.bid1Price||S.bid);S.ask=+(d.ask1Price||S.ask);if(d.fundingRate!==undefined){let next=+d.nextFundingTime;if(S.pos&&S.nextFundingTime&&next>S.nextFundingTime)applyFunding(S.fundingRate,S.nextFundingTime);S.fundingRate=+d.fundingRate;if(next)S.nextFundingTime=next;}manage();attemptPending();render();}};
+else if(m.topic==='tickers.BTCUSDT'){let d=m.data||{};S.price=+(d.lastPrice||S.price);S.mark=+(d.markPrice||S.price);S.bid=+(d.bid1Price||S.bid);S.ask=+(d.ask1Price||S.ask);trackOpportunities(S.mark||S.price);if(d.fundingRate!==undefined){let next=+d.nextFundingTime;if(S.pos&&S.nextFundingTime&&next>S.nextFundingTime)applyFunding(S.fundingRate,S.nextFundingTime);S.fundingRate=+d.fundingRate;if(next)S.nextFundingTime=next;}manage();attemptPending();render();}};
 w.onerror=()=>{S.status='WebSocket error';render();};w.onclose=()=>{S.connected=false;S.status='Disconnected — reconnecting';render();setTimeout(connect,5000);};}catch(e){S.connected=false;setTimeout(connect,8000);}}
 function styles(){let s=document.createElement('style');s.textContent=`
 #bva{position:fixed;z-index:2147483646;top:64px;right:8px;width:92vw;max-width:96vw;min-width:260px;max-height:90vh;display:flex;flex-direction:column;overflow:hidden;container-type:inline-size;background:radial-gradient(ellipse at 8% 0%,#203a58 0%,transparent 42%),linear-gradient(155deg,#0c1422,#101d30 60%,#101827);color:#edf4ff;border:1px solid #35516f;border-radius:18px;box-shadow:0 18px 55px #000b,0 0 0 1px #ffffff08 inset;font:calc(13px * var(--ui-scale,1))/1.38 system-ui,-apple-system,sans-serif;touch-action:pan-y;--ui-scale:1}
