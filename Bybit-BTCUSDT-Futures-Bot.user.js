@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name Bybit BTCUSDT Futures Virtual Analyst
 // @namespace https://github.com/bolvalmanus-wq/Bybit-BTCUSDT-Futures-Bot
-// @version 1.8.4
+// @version 1.8.5
 // @connect ueqoiudlhyzktdfhdlai.supabase.co
 // @grant GM_xmlhttpRequest
 // @updateURL https://raw.githubusercontent.com/bolvalmanus-wq/Bybit-BTCUSDT-Futures-Bot/main/Bybit-BTCUSDT-Futures-Bot.user.js
@@ -96,20 +96,20 @@ const avg=a=>a.length?a.reduce((x,y)=>x+y,0)/a.length:null;
 function ema(a,p){if(a.length<p)return null;let v=avg(a.slice(0,p)),k=2/(p+1);for(let i=p;i<a.length;i++)v=a[i]*k+v*(1-k);return v;}
 function rsi(a,p=14){if(a.length<p+1)return null;let u=0,d=0;for(let i=a.length-p;i<a.length;i++){let z=a[i]-a[i-1];if(z>0)u+=z;else d-=z;}return d===0?100:100-100/(1+u/d);}
 function atr(c,p=14){if(c.length<p+1)return null;let z=[];for(let i=c.length-p;i<c.length;i++){let x=c[i],q=c[i-1];z.push(Math.max(x.high-x.low,Math.abs(x.high-q.close),Math.abs(x.low-q.close)));}return avg(z);}
-function trend(tf){let c=S.cs[tf],a=c.map(x=>x.close);if(a.length<55)return '?';let e9=ema(a,9),e21=ema(a,21),e50=ema(a,50),v=a.at(-1);return v>e21&&e9>e21&&e21>e50?'UP':v<e21&&e9<e21&&e21<e50?'DOWN':'RANGE';}
+function trend(tf){let c=S.cs[tf].filter(x=>x.confirmed),a=c.map(x=>x.close);if(a.length<55)return '?';let e9=ema(a,9),e21=ema(a,21),e50=ema(a,50),v=a.at(-1);return v>e21&&e9>e21&&e21>e50?'UP':v<e21&&e9<e21&&e21<e50?'DOWN':'RANGE';}
 function structure(c){let piv=[];for(let i=2;i<c.length-2;i++){let x=c[i],ph=x.high>c[i-1].high&&x.high>c[i-2].high&&x.high>=c[i+1].high&&x.high>=c[i+2].high,pl=x.low<c[i-1].low&&x.low<c[i-2].low&&x.low<=c[i+1].low&&x.low<=c[i+2].low;if(ph)piv.push({i,type:'H',v:x.high});if(pl)piv.push({i,type:'L',v:x.low});}let hs=piv.filter(x=>x.type==='H').slice(-2),ls=piv.filter(x=>x.type==='L').slice(-2);let bias='RANGE';if(hs.length===2&&ls.length===2){if(hs[1].v>hs[0].v&&ls[1].v>ls[0].v)bias='BULL HH/HL';else if(hs[1].v<hs[0].v&&ls[1].v<ls[0].v)bias='BEAR LH/LL';}return {bias,highs:hs,lows:ls};}
 function zones(c){let out=[];for(let i=Math.max(2,c.length-45);i<c.length-2;i++){let a=c[i],b=c[i+1],d=c[i+2];if(d.low>a.high)out.push({type:'BULL FVG',low:a.high,high:d.low,at:d.start});if(d.high<a.low)out.push({type:'BEAR FVG',low:d.high,high:a.low,at:d.start});let body=Math.abs(a.close-a.open),rng=a.high-a.low;if(rng>0&&body/rng>.62&&Math.abs(b.close-b.open)<body*.65){out.push({type:a.close>a.open?'BULL OB':'BEAR OB',low:a.low,high:a.high,at:a.start});}}return out.slice(-12);}
 function regime(c,v){if(c.length<25||!v)return 'UNKNOWN';let recent=c.slice(-20),ranges=recent.map(x=>x.high-x.low),avgR=avg(ranges),net=Math.abs(recent.at(-1).close-recent[0].open),sum=ranges.reduce((a,b)=>a+b,0),eff=sum?net/sum:0;return eff>.42?'TRENDING':avgR<v*.72?'QUIET':'CHOP / RANGE';}
 function liquidation(p){const mmr=.0033,lev=p.leverage||1,q=p.qty,fee=C.fee,extra=p.extraMargin||0,mmDeduction=0;if(!q||lev<=0)return null;const num=p.side==='LONG'?(p.entry*q-p.entry*q/lev-extra/(1-fee)-mmDeduction):(p.entry*q+p.entry*q/lev+extra/(1+fee)+mmDeduction);const den=p.side==='LONG'?q*(1-mmr):q*(1+mmr);return den>0?Math.max(0,num/den):null;}
 function applyFunding(rate,ts){let p=S.pos;if(!p||!Number.isFinite(rate)||!ts||Date.now()<ts||p.lastFundingAt===ts)return;let notional=p.qty*(S.mark||S.price||p.entry),cost=notional*rate*(p.side==='LONG'?1:-1);p.fundingPaid=(p.fundingPaid||0)+cost;p.lastFundingAt=ts;S.balance-=cost;S.realized-=cost;day();S.daily-=cost;save();}
-function features(){let c=S.cs[5];if(c.length<60)return null;let a=c.map(x=>x.close),x=c.at(-1),prev=c.at(-2),v=atr(c),rr=rsi(a),e9=ema(a,9),e21=ema(a,21),e50=ema(a,50),ranges=c.slice(-21,-1).map(x=>x.high-x.low),ar=avg(ranges),range=Math.max(x.high-x.low,1e-8),body=Math.abs(x.close-x.open),bodyRatio=body/range,hi=Math.max(...c.slice(-21,-1).map(z=>z.high)),lo=Math.min(...c.slice(-21,-1).map(z=>z.low)),sweepL=x.low<lo&&x.close>lo,sweepH=x.high>hi&&x.close<hi,flow=S.buy+S.sell?(S.buy-S.sell)/(S.buy+S.sell):0,spread=S.bid&&S.ask?(S.ask-S.bid)/((S.ask+S.bid)/2)*10000:null,t5=trend(5),t15=trend(15),t60=trend(60),ms=structure(c),zs=zones(c),near=zs.filter(z=>x.close>=z.low-v*.35&&x.close<=z.high+v*.35),bullGap=near.some(z=>z.type==='BULL FVG'),bearGap=near.some(z=>z.type==='BEAR FVG'),bullOB=near.some(z=>z.type==='BULL OB'),bearOB=near.some(z=>z.type==='BEAR OB'),reg=regime(c,v);let L=0,H=0,why=[];
+function features(){let c=S.cs[5].filter(x=>x.confirmed);if(c.length<60)return null;let a=c.map(x=>x.close),x=c.at(-1),prev=c.at(-2),v=atr(c),rr=rsi(a),e9=ema(a,9),e21=ema(a,21),e50=ema(a,50),ranges=c.slice(-21,-1).map(x=>x.high-x.low),ar=avg(ranges),range=Math.max(x.high-x.low,1e-8),body=Math.abs(x.close-x.open),bodyRatio=body/range,hi=Math.max(...c.slice(-21,-1).map(z=>z.high)),lo=Math.min(...c.slice(-21,-1).map(z=>z.low)),sweepL=x.low<lo&&x.close>lo,sweepH=x.high>hi&&x.close<hi,flow=S.buy+S.sell?(S.buy-S.sell)/(S.buy+S.sell):0,spread=S.bid&&S.ask?(S.ask-S.bid)/((S.ask+S.bid)/2)*10000:null,t5=trend(5),t15=trend(15),t60=trend(60),ms=structure(c),zs=zones(c),near=zs.filter(z=>x.close>=z.low-v*.35&&x.close<=z.high+v*.35),bullGap=near.some(z=>z.type==='BULL FVG'),bearGap=near.some(z=>z.type==='BEAR FVG'),bullOB=near.some(z=>z.type==='BULL OB'),bearOB=near.some(z=>z.type==='BEAR OB'),reg=regime(c,v);let L=0,H=0,why=[];
 if(t5==='UP')L+=2;if(t5==='DOWN')H+=2;if(t15==='UP')L+=1.5;if(t15==='DOWN')H+=1.5;if(t60==='UP')L+=1;if(t60==='DOWN')H+=1;
 if(x.close>e9&&x.close>e21)L++;if(x.close<e9&&x.close<e21)H++;
 if(rr!==null){if(rr>48&&rr<70)L+=.7;if(rr<52&&rr>30)H+=.7;}
 if(bodyRatio>=.55&&x.close>x.open)L+=.8;if(bodyRatio>=.55&&x.close<x.open)H+=.8;
 if(sweepL)L+=1.5;if(sweepH)H+=1.5;if(bullGap)L+=.7;if(bearGap)H+=.7;if(bullOB)L+=.7;if(bearOB)H+=.7;if(ms.bias==='BULL HH/HL')L+=1;if(ms.bias==='BEAR LH/LL')H+=1;if(flow>.12)L++;if(flow<-.12)H++;if(S.imbalance>.18)L+=.7;if(S.imbalance<-.18)H+=.7;
 if(ar&&range<ar*.45){L*=.75;H*=.75;why.push('small candle');}if(ar&&range>ar*2.4){L*=.8;H*=.8;why.push('large candle');}if(spread!==null&&spread>8)why.push('wide spread');if(reg==='CHOP / RANGE')why.push('choppy market');if(t5==='RANGE')why.push('M5 range');
-let longContext=t15==='UP'||t60==='UP'||ms.bias==='BULL HH/HL',shortContext=t15==='DOWN'||t60==='DOWN'||ms.bias==='BEAR LH/LL';
+let longContext=(t15==='UP'||t60==='UP')&&t15!=='DOWN'&&t60!=='DOWN'&&ms.bias!=='BEAR LH/LL',shortContext=(t15==='DOWN'||t60==='DOWN')&&t15!=='UP'&&t60!=='UP'&&ms.bias!=='BULL HH/HL';
 let longPullback=!!(e21&&x.low<=e21+v*.35&&x.close>e21&&x.close>x.open),shortPullback=!!(e21&&x.high>=e21-v*.35&&x.close<e21&&x.close<x.open);
 let longBreakout=x.close>hi&&bodyRatio>=.5&&x.close>x.open,shortBreakout=x.close<lo&&bodyRatio>=.5&&x.close<x.open;
 let longReversal=sweepL&&x.close>x.open&&bodyRatio>=.35,shortReversal=sweepH&&x.close<x.open&&bodyRatio>=.35;
@@ -123,7 +123,7 @@ let dir=scoreLong&&longSetup?'LONG':scoreShort&&shortSetup?'SHORT':'WAIT';
 let setupReason=dir==='LONG'?longType:dir==='SHORT'?shortType:(scoreLong&&!longSetup?longType:scoreShort&&!shortSetup?shortType:'Score confirmation missing');
 return {x,v,rr,ar,range,bodyRatio,flow,imbalance:S.imbalance,spread,t5,t15,t60,L,H,score:Math.max(L,H),dir,why,sweepL,sweepH,ms,reg,zones:zs,near,longSetup,shortSetup,longType,shortType,setupReason,longBreakout,shortBreakout,longPullback,shortPullback};}
 function entryBlockReason(f){day();if(!S.auto)return 'অটো এন্ট্রি বন্ধ';if(S.paused)return 'এন্ট্রি বিরতিতে আছে';if(S.pos)return 'আগের পজিশন এখনো খোলা';if(S.daily<=-C.dailyMax)return 'দৈনিক সর্বোচ্চ ক্ষতির সীমা';if(Date.now()-S.lastEntry<300000&&!S.reversalReady)return 'আগের এন্ট্রির ৫ মিনিটের বিরতি';if(!S.connected)return 'লাইভ সংযোগ নেই';if(!S.last||Date.now()-S.last>C.stale)return 'লাইভ ডেটা পুরোনো';if(!S.price)return 'বর্তমান দাম পাওয়া যায়নি';if(!f?.v)return 'ATR/ক্যান্ডেল ডেটা অসম্পূর্ণ';if(f.spread!==null&&f.spread>8)return 'Spread ৮ bps-এর বেশি';return '';}
-function entryTimingReason(f,side){const c=S.cs[5],x=f?.x;if(!x||!f?.v||c.length<25)return '';const prev=c.slice(-13,-1),res=Math.max(...prev.map(z=>z.high)),sup=Math.min(...prev.map(z=>z.low)),e21=ema(c.map(z=>z.close),21),range=Math.max(x.high-x.low,1e-8),body=Math.abs(x.close-x.open),upper=x.high-Math.max(x.open,x.close),lower=Math.min(x.open,x.close)-x.low,extended=side==='LONG'?(x.close-e21)/f.v:(e21-x.close)/f.v,nearLevel=side==='LONG'?res-x.close<=f.v*.22&&res-x.close>=-f.v*.12:x.close-sup<=f.v*.22&&x.close-sup>=-f.v*.12,rejection=side==='LONG'?upper/range>.42&&x.close<x.open+body*.72:lower/range>.42&&x.close>x.open-body*.72,impulse=body/f.v>.72;if(extended>1.35&&impulse&&!f[side==='LONG'?'longBreakout':'shortBreakout'])return 'দাম EMA21 থেকে অনেক দূরে সরে গেছে—পুলব্যাক/রিটেস্টের অপেক্ষা';if(nearLevel&&rejection&&!f[side==='LONG'?'longBreakout':'shortBreakout'])return side==='LONG'?'কাছের রেজিস্ট্যান্সে বিক্রির চাপ—ব্রেকআউট নিশ্চিত হওয়া পর্যন্ত অপেক্ষা':'কাছের সাপোর্টে কেনার চাপ—ব্রেকডাউন নিশ্চিত হওয়া পর্যন্ত অপেক্ষা';return '';} function recordDecision(kind,side,f,reason){let row={at:Date.now(),kind,side:side||'—',score:f?.score??0,long:f?.L??0,short:f?.H??0,reason:reason||''};S.decisions=S.decisions||[];let last=S.decisions.at(-1),emit=true;if(last&&last.kind===row.kind&&last.side===row.side&&last.reason===row.reason&&last.at>row.at-4000){last.at=row.at;last.score=row.score;last.long=row.long;last.short=row.short;emit=false;}else S.decisions.push(row);S.decisions=S.decisions.slice(-100);save();if(emit)telemetry('decision',{direction:side,features:f,reason:reason||kind});}
+function entryTimingReason(f,side){const c=S.cs[5].filter(z=>z.confirmed),x=f?.x;if(!x||!f?.v||c.length<25)return '';const prev=c.slice(-13,-1),res=Math.max(...prev.map(z=>z.high)),sup=Math.min(...prev.map(z=>z.low)),e21=ema(c.map(z=>z.close),21),range=Math.max(x.high-x.low,1e-8),body=Math.abs(x.close-x.open),upper=x.high-Math.max(x.open,x.close),lower=Math.min(x.open,x.close)-x.low,closePos=(x.close-x.low)/range,extended=side==='LONG'?(x.close-e21)/f.v:(e21-x.close)/f.v,nearLevel=side==='LONG'?res-x.close<=f.v*.22&&res-x.close>=-f.v*.12:x.close-sup<=f.v*.22&&x.close-sup>=-f.v*.12,rejection=side==='LONG'?upper/range>.42&&x.close<x.open+body*.72:lower/range>.42&&x.close>x.open-body*.72,impulse=body/f.v>.72,breakout=side==='LONG'?f.longBreakout:f.shortBreakout,reversal=side==='LONG'?f.sweepL:f.sweepH;if(f.ar&&range<f.ar*.55)return 'শেষ M5 ক্যান্ডেল খুব ছোট—দিক নিশ্চিত নয়';if(side==='LONG'&&closePos<.68)return 'LONG ক্যান্ডেল শক্তভাবে উপরে বন্ধ হয়নি';if(side==='SHORT'&&closePos>.32)return 'SHORT ক্যান্ডেল শক্তভাবে নিচে বন্ধ হয়নি';if(f.reg==='CHOP / RANGE'&&!breakout&&!reversal)return 'বাজার রেঞ্জে আছে—ব্রেকআউট বা liquidity sweep ছাড়া এন্ট্রি নয়';if(extended>1.35&&impulse&&!breakout)return 'দাম EMA21 থেকে অনেক দূরে সরে গেছে—পুলব্যাক/রিটেস্টের অপেক্ষা';if(nearLevel&&rejection&&!breakout)return side==='LONG'?'কাছের রেজিস্ট্যান্সে বিক্রির চাপ—ব্রেকআউট নিশ্চিত হওয়া পর্যন্ত অপেক্ষা':'কাছের সাপোর্টে কেনার চাপ—ব্রেকডাউন নিশ্চিত হওয়া পর্যন্ত অপেক্ষা';return '';} function recordDecision(kind,side,f,reason){let row={at:Date.now(),kind,side:side||'—',score:f?.score??0,long:f?.L??0,short:f?.H??0,reason:reason||''};S.decisions=S.decisions||[];let last=S.decisions.at(-1),emit=true;if(last&&last.kind===row.kind&&last.side===row.side&&last.reason===row.reason&&last.at>row.at-4000){last.at=row.at;last.score=row.score;last.long=row.long;last.short=row.short;emit=false;}else S.decisions.push(row);S.decisions=S.decisions.slice(-100);save();if(emit)telemetry('decision',{direction:side,features:f,reason:reason||kind});}
 function open(side,f){let blocked=entryBlockReason(f);if(blocked)return false;let entry=S.price*(1+(side==='LONG'?1:-1)*C.slip/10000),dist=Math.max(f.v*1.25,entry*.0012),riskQty=C.risk/dist,marginQty=(S.balance*.9)/entry,qty=Math.min(riskQty,marginQty),notional=qty*entry,margin=notional,actualRisk=qty*dist;if(!Number.isFinite(qty)||qty<=0||margin>S.balance*.9)return false;
 S.pos={id:'bva-'+Date.now().toString(36),side,entry,qty,margin,sl:entry+(side==='LONG'?-dist:dist),tp:entry+(side==='LONG'?3*dist:-3*dist),initial:dist,risk:actualRisk,fees:notional*C.fee,peak:entry,trail:false,partial:false,leverage:1,fundingPaid:0,lastFunding:Date.now(),opened:Date.now(),qtyInitial:qty};S.lastEntry=Date.now();S.reversalReady=false;S.reason='Virtual '+side+' opened';save();telemetry('position_open',{direction:side,features:f,position:S.pos,reason:'Virtual entry · '+f.setupReason});return true;}
 function attemptPending(){let p=S.pending;if(!p)return;if(Date.now()-p.at>60000){recordDecision('EXPIRED',p.side,p.f,'এক মিনিটের মধ্যে সাময়িক বাধা দূর হয়নি');S.pending=null;return;}let live=features();if(!live||live.dir!==p.side){recordDecision('SETUP LOST',p.side,live||p.f,'লাইভ বাজারে আগের এন্ট্রি সেটআপ আর নিশ্চিত নেই');S.pending=null;return;}p.f=live;let blocked=entryBlockReason(live);if(blocked){let transient=['লাইভ সংযোগ নেই','লাইভ ডেটা পুরোনো','বর্তমান দাম পাওয়া যায়নি','Spread ৮ bps-এর বেশি'].includes(blocked);recordDecision(transient?'RETRY WAIT':'BLOCKED',p.side,live,blocked);if(!transient)S.pending=null;return;}if(open(p.side,live)){recordDecision('ENTRY',p.side,live,'সেটআপ নিশ্চিত: '+live.setupReason);S.pending=null;render();}}
@@ -146,46 +146,37 @@ let remain=partial?half:qty,raw=(exit-entry)*remain*(side==='LONG'?1:-1),pnl=par
 let wins=trades.filter(t=>t.pnl>0).length,loss=trades.filter(t=>t.pnl<0).length,net=trades.reduce((a,t)=>a+t.pnl,0),wr=wins+loss?100*wins/(wins+loss):0;S.backtest={count:trades.length,wins,loss,net,wr,balance};return S.backtest;}
 function evaluate(){
  day();
+ const c=S.cs[5].filter(z=>z.confirmed).at(-1);
+ if(!c){S.signal='WAIT';S.reason='Confirmed M5 candle সংগ্রহ হচ্ছে…';render();return;}
+ // Never enter from a still-forming candle, and evaluate each closed M5 candle once only.
+ if(c.start===S.lastCandle){render();return;}
+ S.lastCandle=c.start;
  const f=features();
- if(!f){S.signal='WAIT';S.reason='Collecting 60 M5 candles…';render();return;}
+ if(!f){S.signal='WAIT';S.reason='Collecting 60 confirmed M5 candles…';render();return;}
  S.lastFeatures=f;S.score=f.score;S.signal=f.dir;
- S.reason='M5 '+f.t5+' / M15 '+f.t15+' / H1 '+f.t60+' · '+f.ms.bias+' · '+f.reg+' · Long '+n(f.L,1)+' vs Short '+n(f.H,1)+' · Setup: '+f.setupReason+(f.why.length?' · '+f.why.join(', '):'');
- const c=S.cs[5].at(-1);
- // Closed candles are used for market-history telemetry only. Entry evaluation runs on every live M5 update.
- if(c?.confirmed&&c.start!==S.lastCandle){
-   S.lastCandle=c.start;
-   telemetry('market_snapshot',{features:f,reason:'Confirmed M5 candle'});
-   addOpportunityCandidate(f);
-   if(f.dir==='WAIT'){
-     let r=f.L>=6&&f.L-f.H>=2?'LONG setup নেই: '+f.longType:f.H>=6&&f.H-f.L>=2?'SHORT setup নেই: '+f.shortType:'স্কোর/দিকের confirmation যথেষ্ট নয়';
-     recordDecision('WAIT','—',f,r);
-   }
- }
- if(f.dir!=='WAIT'){
+ S.reason='বন্ধ M5 ক্যান্ডেল · M5 '+f.t5+' / M15 '+f.t15+' / H1 '+f.t60+' · '+f.ms.bias+' · '+f.reg+' · Long '+n(f.L,1)+' vs Short '+n(f.H,1)+' · Setup: '+f.setupReason+(f.why.length?' · '+f.why.join(', '):'');
+ telemetry('market_snapshot',{features:f,reason:'Confirmed M5 candle'});
+ addOpportunityCandidate(f);
+ if(f.dir==='WAIT'){
+   let r=f.L>=6&&f.L-f.H>=2?'LONG setup নেই: '+f.longType:f.H>=6&&f.H-f.L>=2?'SHORT setup নেই: '+f.shortType:'স্কোর/দিকের confirmation যথেষ্ট নয়';
+   recordDecision('WAIT','—',f,r);
+ }else{
    const timingWait=entryTimingReason(f,f.dir);
    if(timingWait){S.reason+=' · সময় যাচাই: '+timingWait;recordDecision('TIMING WAIT',f.dir,f,timingWait);}
-   else {const blocked=entryBlockReason(f);
-   if(blocked){
-     S.reason+=' · এন্ট্রি আটকে আছে: '+blocked;
-     recordDecision('BLOCKED',f.dir,f,blocked);
-   } else if(!S.pos){
-     if(open(f.dir,f)){
-       recordDecision('ENTRY',f.dir,f,'লাইভ M5 সেটআপ নিশ্চিত: '+f.setupReason);
-       S.pending=null;
-     } else {
-       const why='এন্ট্রি তৈরি হয়নি: পরিমাণ/ব্যালেন্স/রিস্ক হিসাব গ্রহণযোগ্য নয়';
-       S.reason+=' · '+why;
-       recordDecision('BLOCKED',f.dir,f,why);
+   else{
+     const blocked=entryBlockReason(f);
+     if(blocked){S.reason+=' · এন্ট্রি আটকে আছে: '+blocked;recordDecision('BLOCKED',f.dir,f,blocked);}
+     else if(!S.pos){
+       if(open(f.dir,f)){recordDecision('ENTRY',f.dir,f,'Confirmed M5 setup: '+f.setupReason);S.pending=null;}
+       else{const why='এন্ট্রি তৈরি হয়নি: পরিমাণ/ব্যালেন্স/রিস্ক হিসাব গ্রহণযোগ্য নয়';S.reason+=' · '+why;recordDecision('BLOCKED',f.dir,f,why);}
      }
-   }}
- } else if(S.pending){
-   recordDecision('SETUP LOST',S.pending.side,f,'লাইভ M5 সেটআপ আর নিশ্চিত নেই');
-   S.pending=null;
+   }
  }
+ if(S.pending){recordDecision('SETUP LOST',S.pending.side,f,'বন্ধ M5 ক্যান্ডেলে সেটআপ আর নিশ্চিত নেই');S.pending=null;}
  render();
 }
 async function klines(tf){let u='https://api.bybit.com/v5/market/kline?category=linear&symbol=BTCUSDT&interval='+tf+'&limit=300',r=await fetch(u,{cache:'no-store'});if(!r.ok)throw Error('Bybit HTTP '+r.status);let j=await r.json();if(j.retCode!==0)throw Error(j.retMsg);return j.result.list.reverse().map(z=>({start:+z[0],open:+z[1],high:+z[2],low:+z[3],close:+z[4],volume:+z[5],confirmed:+z[0]+({5:300000,15:900000,60:3600000}[tf])<=Date.now()}));}
-async function boot(){try{for(let tf of [5,15,60])S.cs[tf]=await klines(tf);S.last=Date.now();connect();evaluate();}catch(e){S.status='REST error';S.reason=e.message;render();setTimeout(boot,10000);}}
+async function boot(){try{for(let tf of [5,15,60])S.cs[tf]=await klines(tf);const lastClosed=S.cs[5].filter(z=>z.confirmed).at(-1);if(lastClosed)S.lastCandle=lastClosed.start;S.last=Date.now();connect();evaluate();}catch(e){S.status='REST error';S.reason=e.message;render();setTimeout(boot,10000);}}
 function connect(){try{S.ws?.close();let w=new WebSocket(C.ws);S.ws=w;w.onopen=()=>{S.connected=true;S.status='Live feed connected';attemptPending();w.send(JSON.stringify({op:'subscribe',args:['kline.5.BTCUSDT','kline.15.BTCUSDT','kline.60.BTCUSDT','publicTrade.BTCUSDT','orderbook.50.BTCUSDT','tickers.BTCUSDT']}));render();};w.onmessage=e=>{let m;try{m=JSON.parse(e.data);}catch(_){return;}if(!m.topic)return;S.last=Date.now();
 if(m.topic.startsWith('kline.')){let tf=+m.topic.split('.')[1];for(let z of m.data||[]){let c={start:+z.start,open:+z.open,high:+z.high,low:+z.low,close:+z.close,volume:+z.volume,confirmed:!!z.confirm},a=S.cs[tf],i=a.findIndex(q=>q.start===c.start);if(i>=0)a[i]=c;else{a.push(c);a.sort((x,y)=>x.start-y.start);if(a.length>300)a.shift();}}if(tf===5)evaluate();}
 else if(m.topic==='publicTrade.BTCUSDT'){for(let t of m.data||[])S.flow.push({at:+t.T,side:t.S,qty:+t.v});S.flow=S.flow.filter(t=>t.at>Date.now()-60000);S.buy=S.flow.filter(t=>t.side==='Buy').reduce((a,b)=>a+b.qty,0);S.sell=S.flow.filter(t=>t.side==='Sell').reduce((a,b)=>a+b.qty,0);}
