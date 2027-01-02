@@ -1,0 +1,24 @@
+name: Validate userscript
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  syntax:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Check userscript syntax
+        run: node --check Bybit-BTCUSDT-Futures-Bot.user.js
+      - name: Verify telemetry wiring
+        run: |
+          grep -q "bybit-telemetry-ingest" Bybit-BTCUSDT-Futures-Bot.user.js
+          grep -q "market_snapshot" Bybit-BTCUSDT-Futures-Bot.user.js
+          grep -q "position_close" Bybit-BTCUSDT-Futures-Bot.user.js
+          grep -q "partial_close" Bybit-BTCUSDT-Futures-Bot.user.js
