@@ -1,7 +1,9 @@
 // ==UserScript==
 // @name Bybit BTCUSDT Futures Virtual Analyst
 // @namespace https://github.com/bolvalmanus-wq/Bybit-BTCUSDT-Futures-Bot
-// @version 1.8.0
+// @version 1.8.1
+// @connect ueqoiudlhyzktdfhdlai.supabase.co
+// @grant GM_xmlhttpRequest
 // @updateURL https://raw.githubusercontent.com/bolvalmanus-wq/Bybit-BTCUSDT-Futures-Bot/main/Bybit-BTCUSDT-Futures-Bot.user.js
 // @downloadURL https://raw.githubusercontent.com/bolvalmanus-wq/Bybit-BTCUSDT-Futures-Bot/main/Bybit-BTCUSDT-Futures-Bot.user.js
 // @description Public Bybit market analysis and virtual-only futures simulator. No orders.
@@ -74,14 +76,20 @@ function trackOpportunities(price){
   S.opportunityCandidates=keep;
   if(now-S.lastOpportunitySaveAt>30000){S.lastOpportunitySaveAt=now;try{localStorage.setItem('bva_opportunity_candidates_v1',JSON.stringify(keep));}catch(_){}}
 }
+function sendTelemetryBatch(batch){
+  const body=JSON.stringify({events:batch});
+  if(typeof GM_xmlhttpRequest==='function'){
+    return new Promise((resolve,reject)=>GM_xmlhttpRequest({method:'POST',url:C.telemetryUrl,headers:{'Content-Type':'application/json','x-bva-token':C.telemetryToken},data:body,timeout:15000,onload:r=>{try{const j=JSON.parse(r.responseText||'{}');if(r.status<200||r.status>=300||!j.ok)throw Error(j.error||('HTTP '+r.status));resolve(j);}catch(e){reject(e);}},onerror:()=>reject(Error('নেটওয়ার্ক/CSP সংযোগ ব্যর্থ')),ontimeout:()=>reject(Error('সিঙ্ক টাইমআউট'))}));
+  }
+  return fetch(C.telemetryUrl,{method:'POST',headers:{'Content-Type':'application/json','x-bva-token':C.telemetryToken},body,keepalive:true,cache:'no-store'}).then(async r=>{const j=await r.json();if(!r.ok||!j.ok)throw Error(j.error||('HTTP '+r.status));return j;});
+}
 async function flushTelemetry(){
   if(!S.telemetryQueue?.length||S.telemetryBusy)return;
   S.telemetryBusy=true;const batch=S.telemetryQueue.slice(0,25);
-  try{const r=await fetch(C.telemetryUrl,{method:'POST',headers:{'Content-Type':'application/json','x-bva-token':C.telemetryToken},body:JSON.stringify({events:batch}),keepalive:true,cache:'no-store'});
-    if(!r.ok)throw Error('HTTP '+r.status);const j=await r.json();if(!j.ok)throw Error(j.error||'Sync failed');
+  try{await sendTelemetryBatch(batch);
     S.telemetryQueue.splice(0,batch.length);try{localStorage.setItem('bva_telemetry_queue_v1',JSON.stringify(S.telemetryQueue.slice(-200)));}catch(_){}
-    S.telemetryStatus='সিঙ্ক হয়েছে';
-  }catch(e){S.telemetryStatus='অপেক্ষমাণ ('+S.telemetryQueue.length+')';}
+    S.telemetryStatus=S.telemetryQueue.length?'অপেক্ষমাণ ('+S.telemetryQueue.length+')':'সিঙ্ক হয়েছে';
+  }catch(e){S.telemetryStatus='সিঙ্ক ব্যর্থ · '+String(e?.message||e).slice(0,55);}
   finally{S.telemetryBusy=false;render();}
 }
 function day(){const d=new Date().toISOString().slice(0,10);if(S.day!==d){S.day=d;S.daily=0;save();}}
