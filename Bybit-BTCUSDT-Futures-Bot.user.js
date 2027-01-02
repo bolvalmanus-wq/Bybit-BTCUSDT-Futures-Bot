@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name Bybit BTCUSDT Futures Virtual Analyst
 // @namespace https://github.com/bolvalmanus-wq/Bybit-BTCUSDT-Futures-Bot
-// @version 1.8.1
+// @version 1.8.2
 // @connect ueqoiudlhyzktdfhdlai.supabase.co
 // @grant GM_xmlhttpRequest
 // @updateURL https://raw.githubusercontent.com/bolvalmanus-wq/Bybit-BTCUSDT-Futures-Bot/main/Bybit-BTCUSDT-Futures-Bot.user.js
@@ -10,7 +10,6 @@
 // @match https://www.bybit.com/*
 // @match https://bybit.com/*
 // @run-at document-idle
-// @grant none
 // ==/UserScript==
 (() => {
 'use strict';
@@ -145,7 +144,44 @@ if(stop){exit=sl;why='Stop';exitAt=j;break;}if(!partial){let hit=side==='LONG'?z
 if(target){exit=tp;why='Target';exitAt=j;break;}if(j===c.length-1){exit=z.close;exitAt=j;}}
 let remain=partial?half:qty,raw=(exit-entry)*remain*(side==='LONG'?1:-1),pnl=partPnl+raw-qty*entry*C.fee-exit*remain*C.fee-exit*remain*C.slip/10000;balance+=pnl;trades.push({side,pnl,why});skipTo=exitAt;}
 let wins=trades.filter(t=>t.pnl>0).length,loss=trades.filter(t=>t.pnl<0).length,net=trades.reduce((a,t)=>a+t.pnl,0),wr=wins+loss?100*wins/(wins+loss):0;S.backtest={count:trades.length,wins,loss,net,wr,balance};return S.backtest;}
-function evaluate(){day();let f=features();if(!f){S.signal='WAIT';S.reason='Collecting 60 M5 candles…';render();return;}S.lastFeatures=f;S.score=f.score;S.signal=f.dir;S.reason='M5 '+f.t5+' / M15 '+f.t15+' / H1 '+f.t60+' · '+f.ms.bias+' · '+f.reg+' · Long '+n(f.L,1)+' vs Short '+n(f.H,1)+' · Setup: '+f.setupReason+(f.why.length?' · '+f.why.join(', '):'');let c=S.cs[5].at(-1);if(c?.confirmed&&c.start!==S.lastCandle){S.lastCandle=c.start;telemetry('market_snapshot',{features:f,reason:'Confirmed M5 candle'});addOpportunityCandidate(f);if(f.dir==='WAIT'){let r=f.L>=6&&f.L-f.H>=2?'LONG setup নেই: '+f.longType:f.H>=6&&f.H-f.L>=2?'SHORT setup নেই: '+f.shortType:'স্কোর/দিকের confirmation যথেষ্ট নয়';recordDecision('WAIT','—',f,r);}else{S.pending={side:f.dir,f,at:Date.now(),candleStart:c.start};attemptPending();}}else if(S.pending)attemptPending();render();}
+function evaluate(){
+ day();
+ const f=features();
+ if(!f){S.signal='WAIT';S.reason='Collecting 60 M5 candles…';render();return;}
+ S.lastFeatures=f;S.score=f.score;S.signal=f.dir;
+ S.reason='M5 '+f.t5+' / M15 '+f.t15+' / H1 '+f.t60+' · '+f.ms.bias+' · '+f.reg+' · Long '+n(f.L,1)+' vs Short '+n(f.H,1)+' · Setup: '+f.setupReason+(f.why.length?' · '+f.why.join(', '):'');
+ const c=S.cs[5].at(-1);
+ // Closed candles are used for market-history telemetry only. Entry evaluation runs on every live M5 update.
+ if(c?.confirmed&&c.start!==S.lastCandle){
+   S.lastCandle=c.start;
+   telemetry('market_snapshot',{features:f,reason:'Confirmed M5 candle'});
+   addOpportunityCandidate(f);
+   if(f.dir==='WAIT'){
+     let r=f.L>=6&&f.L-f.H>=2?'LONG setup নেই: '+f.longType:f.H>=6&&f.H-f.L>=2?'SHORT setup নেই: '+f.shortType:'স্কোর/দিকের confirmation যথেষ্ট নয়';
+     recordDecision('WAIT','—',f,r);
+   }
+ }
+ if(f.dir!=='WAIT'){
+   const blocked=entryBlockReason(f);
+   if(blocked){
+     S.reason+=' · এন্ট্রি আটকে আছে: '+blocked;
+     recordDecision('BLOCKED',f.dir,f,blocked);
+   } else if(!S.pos){
+     if(open(f.dir,f)){
+       recordDecision('ENTRY',f.dir,f,'লাইভ M5 সেটআপ নিশ্চিত: '+f.setupReason);
+       S.pending=null;
+     } else {
+       const why='এন্ট্রি তৈরি হয়নি: পরিমাণ/ব্যালেন্স/রিস্ক হিসাব গ্রহণযোগ্য নয়';
+       S.reason+=' · '+why;
+       recordDecision('BLOCKED',f.dir,f,why);
+     }
+   }
+ } else if(S.pending){
+   recordDecision('SETUP LOST',S.pending.side,f,'লাইভ M5 সেটআপ আর নিশ্চিত নেই');
+   S.pending=null;
+ }
+ render();
+}
 async function klines(tf){let u='https://api.bybit.com/v5/market/kline?category=linear&symbol=BTCUSDT&interval='+tf+'&limit=300',r=await fetch(u,{cache:'no-store'});if(!r.ok)throw Error('Bybit HTTP '+r.status);let j=await r.json();if(j.retCode!==0)throw Error(j.retMsg);return j.result.list.reverse().map(z=>({start:+z[0],open:+z[1],high:+z[2],low:+z[3],close:+z[4],volume:+z[5],confirmed:+z[0]+({5:300000,15:900000,60:3600000}[tf])<=Date.now()}));}
 async function boot(){try{for(let tf of [5,15,60])S.cs[tf]=await klines(tf);S.last=Date.now();connect();evaluate();}catch(e){S.status='REST error';S.reason=e.message;render();setTimeout(boot,10000);}}
 function connect(){try{S.ws?.close();let w=new WebSocket(C.ws);S.ws=w;w.onopen=()=>{S.connected=true;S.status='Live feed connected';attemptPending();w.send(JSON.stringify({op:'subscribe',args:['kline.5.BTCUSDT','kline.15.BTCUSDT','kline.60.BTCUSDT','publicTrade.BTCUSDT','orderbook.50.BTCUSDT','tickers.BTCUSDT']}));render();};w.onmessage=e=>{let m;try{m=JSON.parse(e.data);}catch(_){return;}if(!m.topic)return;S.last=Date.now();
